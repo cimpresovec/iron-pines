@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3f0e8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Iron &amp; Pines — Slovenia Wargame Prototype v0.8</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>IRON &amp; PINES <span class="badge">v0.8 Prototype</span></h1>
+      <span class="subtitle">WWII Asymmetric Tactical Wargame in Slovenia (1941–1945)</span>
+    </div>
+
+    <div class="tracks-bar">
+      <div class="stat-pill round-pill" title="Game lasts up to 8 Rounds.">
+        <span class="stat-label">ROUND</span>
+        <span class="stat-value" id="stat-round">1 / 8</span>
+      </div>
+      <div class="stat-pill axis-pill" title="Drops when Adriatic or Balkan rail corridors are cut at round end. Collapses at 0.">
+        <span class="stat-label">REICH SUPPLY</span>
+        <span class="stat-value" id="stat-supply">6 / 6</span>
+      </div>
+      <div class="stat-pill partisan-pill" title="Partisans win immediately at 17 Liberation.">
+        <span class="stat-label">LIBERATION</span>
+        <span class="stat-value" id="stat-liberation">0 / 17</span>
+      </div>
+      <div class="corridors-pill" title="Checked at the end of every round from Jesenice/Maribor to Postojna (Adriatic) and Zidani Most (Balkan).">
+        <div id="corridor-adriatic" class="corridor-tag open">Adriatic Rail: OPEN</div>
+        <div id="corridor-balkan" class="corridor-tag open">Balkan Rail: OPEN</div>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <select id="mode-select" title="Choose Play Mode">
+        <option value="pve_partisan">Play Partisans vs. Axis AI</option>
+        <option value="pve_axis">Play Axis vs. Partisan AI</option>
+        <option value="pvp_hotseat">2P Hotseat</option>
+      </select>
+      <button id="btn-mobile-options" class="btn-secondary mobile-only-btn" aria-expanded="false" title="Show or hide mode &amp; rule options">
+        ⚙️ Options
+      </button>
+      <button id="btn-theme" class="btn-secondary" title="Switch between Light Cartographic and Dark Tactical themes">
+        🌙 Dark
+      </button>
+      <button id="btn-peek" class="btn-secondary" title="Designer toggle: Reveal all face-down discs &amp; orders">
+        👁️ Peek: OFF
+      </button>
+      <button id="btn-rules" class="btn-rules-highlight" title="Open the full game rulebook">
+        📖 Rules
+      </button>
+      <button id="btn-reset" class="btn-danger" title="Start a new game">↻ New</button>
+    </div>
+  </header>
+
+  <div class="designer-bar" id="designer-bar">
+    <span class="designer-title">⚙️ Live Designer Forks:</span>
+    <label class="toggle-group mobile-mode-mirror">
+      <span>Mode:</span>
+      <select id="mode-select-mobile" title="Choose Play Mode">
+        <option value="pve_partisan">Partisans vs. Axis AI</option>
+        <option value="pve_axis">Axis vs. Partisan AI</option>
+        <option value="pvp_hotseat">2P Hotseat</option>
+      </select>
+    </label>
+    <label class="toggle-group">
+      <span>Cooldown:</span>
+      <select id="rule-cooldown">
+        <option value="slot2" selected>Slot #2 Auto-Cooldown (Last-Word Tax)</option>
+        <option value="slot1">Slot #1 Auto-Cooldown</option>
+        <option value="opponent">Opponent Locks 1 Played Order</option>
+        <option value="self">Self Picks 1 Played Order</option>
+      </select>
+    </label>
+    <label class="toggle-group">
+      <span>Supply:</span>
+      <select id="rule-supply">
+        <option value="attrition6" selected>Attrition (6 / 6, No Regen)</option>
+        <option value="attrition5">Hard Attrition (5 / 5, No Regen)</option>
+        <option value="attrition7">Standard Attrition (7 / 7, No Regen)</option>
+        <option value="tight_regen">Tight Regen (6 / 8, +1 Regen)</option>
+        <option value="classic">Classic (8 / 10, +1 Regen)</option>
+      </select>
+    </label>
+    <label class="toggle-group">
+      <span>Combat:</span>
+      <select id="rule-combat">
+        <option value="dice">Root 2-Dice (0–3 Capped)</option>
+        <option value="diceless">Diceless (Strength Ratio)</option>
+      </select>
+    </label>
+    <label class="toggle-group" title="Controls how fast AI turns advance after showing what the AI did on the map">
+      <span>AI Pace:</span>
+      <select id="ai-pace">
+        <option value="step" selected>Step-by-Step (Click Next)</option>
+        <option value="normal">Normal (Auto 2.4s)</option>
+        <option value="fast">Fast (Auto 0.8s)</option>
+      </select>
+    </label>
+    <span class="designer-hint" id="institution-status">Institutions: 3/3 • Hidden Bases: 5 • Cut Rails: 0/6</span>
+  </div>
+
+  <main class="workspace" id="workspace" data-mobile-tab="orders">
+    <!-- Left Column: Faction Mats -->
+    <aside class="factions-panel">
+      <!-- AXIS MAT -->
+      <section class="faction-mat axis-mat" id="axis-mat">
+        <div class="mat-header">
+          <h2>⬛ AXIS OCCUPIER</h2>
+          <span class="reserve-info" id="axis-reserve">Reserve: 2 Garrisons, 2 Bunkers</span>
+        </div>
+        <div class="slots-row">
+          <div class="order-slot" id="axis-slot-0" data-faction="axis" data-slot="0">1st</div>
+          <div class="order-slot" id="axis-slot-1" data-faction="axis" data-slot="1">2nd ❄️</div>
+          <div class="order-slot cooldown-slot" id="axis-cooldown" title="On Cooldown this round">❄️ Cool</div>
+        </div>
+        <div class="orders-pool" id="axis-orders-pool"></div>
+      </section>
+
+      <!-- PARTISAN MAT -->
+      <section class="faction-mat partisan-mat" id="partisan-mat">
+        <div class="mat-header">
+          <h2>★ PARTISANS (OF)</h2>
+          <span class="reserve-info" id="partisan-reserve">Reserve: 5 discs</span>
+        </div>
+        <div class="slots-row">
+          <div class="order-slot" id="partisan-slot-0" data-faction="partisan" data-slot="0">1st</div>
+          <div class="order-slot" id="partisan-slot-1" data-faction="partisan" data-slot="1">2nd ❄️</div>
+          <div class="order-slot cooldown-slot" id="partisan-cooldown" title="On Cooldown this round">❄️ Cool</div>
+        </div>
+        <div class="orders-pool" id="partisan-orders-pool"></div>
+        <div class="reserve-tray" id="partisan-reserve-tray"></div>
+      </section>
+    </aside>
+
+    <!-- Center: Interactive Slovenia SVG Board -->
+    <section class="board-section">
+      <div class="prompt-banner" id="prompt-banner">
+        <div class="prompt-text" id="prompt-text">Welcome! Pick 2 Orders to begin Round 1.</div>
+        <div class="prompt-actions" id="prompt-actions"></div>
+      </div>
+
+      <div class="map-wrapper" id="map-wrapper">
+        <div class="map-zoom-controls" aria-label="Map Zoom Controls">
+          <button id="btn-zoom-out" class="btn-zoom" title="Zoom out">−</button>
+          <button id="btn-zoom-reset" class="btn-zoom btn-zoom-label" title="Reset map zoom">1×</button>
+          <button id="btn-zoom-in" class="btn-zoom" title="Zoom in">＋</button>
+        </div>
+        <div class="map-pan-inner" id="map-pan-inner">
+        <svg id="slovenia-map" viewBox="0 0 1160 675" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <filter id="node-shadow" x="-15%" y="-15%" width="130%" height="135%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.14" />
+            </filter>
+            <filter id="glow-target" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="0" stdDeviation="5.5" flood-color="#f59e0b" flood-opacity="0.92" />
+            </filter>
+            <filter id="glow-ai" x="-35%" y="-35%" width="170%" height="170%">
+              <feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#f97316" flood-opacity="0.95" />
+            </filter>
+          </defs>
+
+          <!-- Cartographic Map Frame & Compass Rose -->
+          <rect x="8" y="8" width="1144" height="659" rx="8" class="map-frame" />
+          <g class="compass-rose" transform="translate(56, 68)">
+            <circle cx="0" cy="0" r="21" class="compass-ring" />
+            <polygon points="0,-17 4,-2 0,-5 -4,-2" class="compass-north" />
+            <polygon points="0,17 3,2 0,5 -3,2" class="compass-south" />
+            <line x1="-15" y1="0" x2="15" y2="0" class="compass-axis" />
+            <text x="0" y="-24" text-anchor="middle" class="compass-label">N</text>
+          </g>
+
+          <!-- Authentic Silhouette of Slovenia (Triglav -> Karawanks -> Koroska -> Prekmurje Head -> Haloze Neck -> Brezice -> Bela Krajina -> Istria/Trieste -> Soca) -->
+          <path class="slovenia-outline"
+            d="M 150.4,191.6 L 269.4,200.1 L 425.8,225.5 L 538.0,149.2 L 657.0,132.2 L 810.0,115.3 L 922.2,123.8 L 969.8,43.2 L 1058.2,55.9 L 1126.2,123.8 L 1133.0,212.8 L 1058.2,208.6 L 990.2,234.0 L 901.8,284.9 L 799.8,314.6 L 820.2,378.2 L 833.8,463.0 L 731.8,518.1 L 697.8,564.7 L 663.8,636.8 L 572.0,641.0 L 487.0,602.9 L 402.0,590.2 L 323.8,632.6 L 232.0,649.5 L 102.8,611.4 L 174.2,585.9 L 201.4,552.0 L 119.8,488.4 L 126.6,424.8 L 85.8,361.2 L 38.2,297.6 L 85.8,251.0 L 126.6,217.0 Z" />
+
+          <!-- Subtle Topographic Alpine Ridge Hints (Triglav/Julian Alps, Kamnik-Savinja, Pohorje, Sneznik) -->
+          <g class="topo-peaks">
+            <path d="M 152,250 L 163,233 L 174,250 M 169,250 L 182,227 L 195,250" />
+            <path d="M 412,262 L 422,247 L 432,262 M 427,262 L 439,243 L 451,262" />
+            <path d="M 672,174 L 683,160 L 694,174 M 689,174 L 700,157 L 711,174" />
+            <path d="M 340,598 L 351,584 L 362,598" />
+          </g>
+
+          <!-- Historical Rivers (Soča, Sava, Drava, Mura) -->
+          <path class="river-line" d="M 134,254 Q 112,315 110,362 T 126,488" />
+          <path class="river-line" d="M 225,216 Q 345,282 452,336 T 728,378 L 845,456" />
+          <path class="river-line" d="M 606,158 Q 715,165 824,158 T 986,232" />
+          <path class="river-line" d="M 922,124 Q 988,166 1058,208" />
+          <text x="148" y="458" class="river-label">Soča</text>
+          <text x="582" y="346" class="river-label">Sava</text>
+          <text x="908" y="216" class="river-label">Drava</text>
+          <text x="1002" y="156" class="river-label">Mura</text>
+
+          <!-- Geographic Region Border Watermarks -->
+          <text x="275" y="168" text-anchor="middle" class="geo-label">↑ AUSTRIA (VILLACH / MUNICH)</text>
+          <text x="742" y="96" text-anchor="middle" class="geo-label">↑ AUSTRIA (GRAZ / VIENNA)</text>
+          <text x="1044" y="138" text-anchor="middle" class="geo-label" style="opacity:0.55;font-size:9.5px">PREKMURJE</text>
+          <text x="104" y="544" text-anchor="middle" class="geo-label">↙ TRIESTE / ITALY</text>
+          <text x="945" y="458" text-anchor="middle" class="geo-label">→ ZAGREB / BALKANS</text>
+
+          <!-- Dynamic Layers populated by game.js -->
+          <g id="layer-wilderness-links"></g>
+          <g id="layer-rails"></g>
+          <g id="layer-wilderness"></g>
+          <g id="layer-towns"></g>
+          <g id="layer-callouts"></g>
+        </svg>
+        </div>
+      </div>
+
+      <div class="map-legend">
+        <span><i class="legend-swatch rail-open"></i> Supplied Rail</span>
+        <span><i class="legend-swatch rail-cut"></i> Sabotaged Rail</span>
+        <span><i class="legend-swatch unit-axis"></i> Garrison (1 Str) / 🛡️ Bunker</span>
+        <span><i class="legend-swatch unit-partisan"></i> Round Disc (Mobile)</span>
+        <span><i class="legend-swatch unit-base"></i> Square Base (Immovable)</span>
+        <span>🏥 Franja (Save 1/Rnd Woods) • 📻 Base 20 (Slot #1 Intel +1 Slip) • 📰 Press (+1 Lib/Rnd)</span>
+      </div>
+
+      <!-- Mobile Bottom Section Switcher (visible <= 820px) -->
+      <nav class="mobile-nav-tabs" aria-label="Mobile View Switcher">
+        <button id="mob-tab-orders" class="mob-tab-btn active" data-mob-tab="orders">🎯 Orders</button>
+        <button id="mob-tab-log" class="mob-tab-btn" data-mob-tab="log">📜 Log</button>
+        <button id="mob-tab-rules" class="mob-tab-btn" data-mob-tab="rules">📖 Rules</button>
+      </nav>
+    </section>
+
+    <!-- Right Column: Tabbed Operational Log & Always-Readable Rules Guide -->
+    <aside class="side-panel">
+      <div class="side-tabs" role="tablist">
+        <button id="tab-btn-log" class="side-tab-btn active" role="tab" aria-selected="true">📜 Log</button>
+        <button id="tab-btn-rules" class="side-tab-btn" role="tab" aria-selected="false">📖 Rules Guide</button>
+      </div>
+
+      <!-- Pane 1: Operational Log -->
+      <div id="pane-log" class="side-pane">
+        <div class="pane-toolbar">
+          <span>Newest events at top</span>
+          <button id="btn-clear-log" class="btn-tiny">Clear</button>
+        </div>
+        <div class="log-entries" id="log-entries"></div>
+      </div>
+
+      <!-- Pane 2: Always-Open Player Aid & Quick Rules Reference -->
+      <div id="pane-rules" class="side-pane hidden">
+        <div class="pane-toolbar">
+          <span>Live Tabletop Reference</span>
+          <button id="btn-expand-rules" class="btn-tiny btn-rules-highlight">Full Rulebook ⤢</button>
+        </div>
+        <div class="quick-rules-scroll">
+          <details class="rule-details" open>
+            <summary>🏆 How to Win</summary>
+            <div class="rule-details-body">
+              <div class="rule-mini-card partisan-card">
+                <strong>★ Partisans Win:</strong>
+                <ul>
+                  <li><strong>Liberation</strong> reaches <strong>17</strong> (instant), OR</li>
+                  <li><strong>Reich Supply</strong> drops to <strong>0</strong> (instant), OR</li>
+                  <li><strong>Ljubljana</strong> has no unbroken rail path to any of the 4 Border Anchors (<em>Jesenice, Maribor, Postojna, Zidani Most</em>) at round end.</li>
+                </ul>
+              </div>
+              <div class="rule-mini-card axis-card">
+                <strong>⬛ Axis Wins:</strong>
+                <ul>
+                  <li>Destroy all <strong>3 Institutions</strong> (🏥, 📻, 📰) (instant), OR</li>
+                  <li>Survive to the end of <strong>Round 8</strong> without Partisans winning.</li>
+                </ul>
+              </div>
+            </div>
+          </details>
+
+          <details class="rule-details" open>
+            <summary>🔄 Turn Sequence &amp; Cooldowns</summary>
+            <div class="rule-details-body">
+              <ul>
+                <li><strong>1. Plot (Queue 2 of 3 Available):</strong> Each faction has <strong>4 core Orders</strong>. In Round 1, pick <strong>2 of 4</strong>; from Round 2 onward, 1 Order sits on ❄️ Cooldown so you secretly choose <strong>2 of your 3 available Orders</strong> for Slots #1–#2!</li>
+                <li><strong>2. Reveal &amp; Execute (Alternating Initiative):</strong> Alternate resolving one slot at a time. On <strong>Odd Rounds (1, 3, 5, 7)</strong> Axis goes first (<em>Axis → Partisans</em>); on <strong>Even Rounds (2, 4, 6, 8)</strong> Partisans go first (<em>Partisans → Axis</em>)!</li>
+                <li><strong>3. End of Round:</strong> Check the <strong>Adriatic</strong> &amp; <strong>Balkan</strong> rail corridors, score 📰 Press (+1) &amp; liberated Towns (<strong>+1 max/round</strong>). By default, whichever Order you placed in <strong>Slot #2 ❄️</strong> automatically rests on Cooldown next round!</li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="rule-details">
+            <summary>🚂 Supply, Corridors &amp; Woods</summary>
+            <div class="rule-details-body">
+              <ul>
+                <li><strong>Axis Supply:</strong> Towns trace supply along uncut, Axis/empty rails to <strong>Jesenice</strong> or <strong>Maribor</strong>. <strong>⚠️ ISOLATED</strong> Axis Towns cannot use <em>Engineer &amp; Fortify</em> (and Austria reinforcements require holding Jesenice or Maribor), <strong>but local forces can still ride intact rails (<em>Rail Transit</em>), <em>Sweep</em>, or <em>Assault</em></strong>!</li>
+                <li><strong>Trunk Corridors (Round End):</strong>
+                  <br>• <strong>Adriatic:</strong> Austria → <em>Postojna</em>
+                  <br>• <strong>Balkan:</strong> Austria → <em>Zidani Most</em>
+                  <br>Each CUT corridor = <strong>-1 Supply, +1 Liberation</strong>. Both OPEN = Supply holds in <em>Attrition 7/7</em> (or <strong>+1 Supply</strong> in Regen forks).</li>
+                <li><strong>Wilderness Slip Network:</strong> Two Wilderness zones are adjacent for Partisan underground <em>Slip</em> moves if they <strong>share an adjacent Town</strong>.</li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="rule-details">
+            <summary>🏥 Two-Shape Pieces &amp; 3 Institutions</summary>
+            <div class="rule-details-body">
+              <ul>
+                <li><strong>⬛ Garrison (Str 1):</strong> 11 total (9 on map, 2 Reserve). Killed Garrisons return to Axis Reserve.</li>
+                <li><strong>🛡️ Bunker:</strong> 3 total (Ljubljana starts with 1 🛡️ Bunker, 2 in Reserve). Max 1 per Town. Adds <strong>+1 Cover</strong> (destroyed if Town is liberated).</li>
+                <li><strong>🟢 10 Round Discs (Mobile):</strong> 5× Brigade (<strong>Str 1</strong>), 2× Shock Brigade (<strong>Str 2</strong>), 3× Decoy (<strong>Str 0</strong>, returns to Reserve when swept). <em>Only Round Discs can Slip, Sabotage, or Ambush!</em></li>
+                <li><strong>🟩 5 Square Base Tiles (Immovable):</strong> All 5 start face-down at Setup (<strong>1 per Wilderness</strong>): <strong>🏥 Franja</strong> (saves 1 Brigade/round in Wilderness battles), <strong>📻 Base 20</strong> (reveals Axis <strong>Slot #1 only</strong> &amp; +1 Slip), <strong>📰 Printing Press</strong> (+1 Liberation/round), plus <strong>2× 🏚️ Fake Bases</strong> (permanently removed when swept, narrowing the Axis hunt!).</li>
+                <li><em>Real Institutions stay revealed once spotted and are destroyed immediately if <strong>unguarded (0 Brigades) during an Axis Sweep</strong>, OR after battle if exposed with Axis troops and 0 surviving Brigades—each inflicting a <strong>-2 Liberation morale shock</strong>!</em></li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="rule-details">
+            <summary>📋 All 8 Orders Cheat-Sheet</summary>
+            <div class="rule-details-body">
+              <div class="rule-mini-card axis-card">
+                <strong>⬛ Axis Orders (4)</strong>
+                <ul>
+                  <li><strong>🚂 Rail Transit:</strong> Deploy +1 Reserve Garrison at Jesenice/Maribor (if not Partisan-held) &amp; move Garrisons along any unbroken rails (even inside Isolated pockets) or withdraw from Woods.</li>
+                  <li><strong>🔦 Sweep Woods:</strong> Move 1–3 Garrisons from any Axis Town into adjacent Woods; clear Decoys &amp; Fake Bases, flip tokens face-up, and <strong>overrun any unguarded Institution</strong>!</li>
+                  <li><strong>⚔️ Assault:</strong> Battle revealed Partisans in 1 Woods or a contested Town, OR pick an adjacent Axis Town &amp; march 1–3 Garrisons to attack a Partisan Town <strong>or revealed Woods</strong> (works even if Isolated!).</li>
+                  <li><strong>🔧 Engineer &amp; Fortify:</strong> Spend up to <strong>2 points</strong>: each point repairs <strong>1 Cut Rail</strong> next to a supplied Axis Town <strong>OR</strong> builds <strong>1 🛡️ Bunker</strong> in a supplied Axis Town.</li>
+                </ul>
+              </div>
+              <div class="rule-mini-card partisan-card">
+                <strong>★ Partisan Orders (4)</strong>
+                <ul>
+                  <li><strong>🌲 Muster &amp; Slip:</strong> Place up to 2 Reserve Round Discs into <em>different</em> Woods, then Slip up to 2 Round Discs (3 with Base 20) between Woods sharing a Town.</li>
+                  <li><strong>💥 Sabotage:</strong> Cut up to <strong>2 unbroken rails</strong> from <strong>2 different</strong> Brigade-occupied Woods (max 1 rail per forest; <strong>max 6 Sabotage markers</strong> on map).</li>
+                  <li><strong>⚡ Ambush:</strong> Attack Axis in same Woods or adjacent Town with up to 3 Brigades (<strong>+1 pre-roll surprise hit</strong>), OR march 1 Brigade into an <em>empty undefended</em> adjacent Town. <em>Fighters stay exposed after battle until Regroup or Slip!</em></li>
+                  <li><strong>🪂 Regroup &amp; Resupply:</strong> Pick Axis-free Woods: flip <strong>all exposed Round Discs</strong> in clear Woods back face-down AND recover 1 lost Brigade to Reserve (or drop 1 Reserve disc there, or <strong>Slip 1 Round Disc</strong> if Lost &amp; Reserve are empty).</li>
+                </ul>
+              </div>
+            </div>
+          </details>
+
+          <details class="rule-details">
+            <summary>⚔️ Combat &amp; Cover</summary>
+            <div class="rule-details-body">
+              <ul>
+                <li><strong>1. Pre-Roll Surprise Hit:</strong> Ambush deals <strong>1 automatic hit</strong> <em>before</em> dice roll—killing Axis units before they fire back!</li>
+                <li><strong>2. Town Cover:</strong> Axis in Towns ignores <strong>1 hit</strong> (<strong>2 hits</strong> with 🛡️ Bunker), absorbing pre-roll hits first, then rolled hits.</li>
+                <li><strong>3. Roll Two 0–3 Dice:</strong> Attacker deals <strong>higher die</strong>, Defender deals <strong>lower die</strong>, each <strong>capped by their surviving Combat Strength</strong>. <em>(Diceless mode: Attacker deals ceil(75% Str) max 3; Defender deals floor(50% Str) max 2.)</em></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Complete Playable Rulebook Modal -->
+  <div class="modal-backdrop hidden" id="rules-modal">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+      <div class="modal-header">
+        <h2 id="rules-modal-title">📖 Iron &amp; Pines — Complete Playtest Rulebook (v0.8)</h2>
+        <button id="btn-close-rules" class="btn-secondary">✕ Close (Esc)</button>
+      </div>
+
+      <nav class="rules-nav" aria-label="Rulebook Sections">
+        <button class="rules-tab-btn active" data-rule-tab="all">All Rules</button>
+        <button class="rules-tab-btn" data-rule-tab="victory">1. Victory &amp; Round Flow</button>
+        <button class="rules-tab-btn" data-rule-tab="map">2. Map, Supply &amp; Pieces</button>
+        <button class="rules-tab-btn" data-rule-tab="orders">3. All 8 Orders</button>
+        <button class="rules-tab-btn" data-rule-tab="combat">4. Combat &amp; Round End</button>
+      </nav>
+
+      <div class="modal-body">
+        <!-- SECTION 1: VICTORY & FLOW -->
+        <section class="rule-section" data-section="victory">
+          <h3>1. Overview, Victory Conditions &amp; Round Structure</h3>
+          <p>
+            <strong>Iron &amp; Pines</strong> is an asymmetric WWII wargame set in occupied Slovenia (1941–1945). The <strong>Axis Occupier</strong> commands visible Garrisons and Bunkers fighting to keep vital Alpine-to-Adriatic and Balkan railway corridors open. The <strong>Slovenian Partisans (OF)</strong> operate face-down Round Mobile Discs (Brigades &amp; Decoys) and immovable Square Base Tiles (clandestine Institutions &amp; Fake Bases) across five rugged Wilderness Sanctuaries.
+          </p>
+
+          <div class="victory-grid">
+            <div class="victory-box partisan-box">
+              <h4>★ Partisan Victory (Any 1 Condition)</h4>
+              <ul>
+                <li><strong>Popular Uprising (Instant):</strong> The <strong>Liberation Track</strong> reaches <code>17 / 17</code>.</li>
+                <li><strong>Logistics Collapse (Instant):</strong> <strong>Reich Supply</strong> drops to <code>0</code>.</li>
+                <li><strong>Capital Encircled (End of Round):</strong> <strong>Ljubljana</strong> has zero unbroken rail links to <em>any</em> of the 4 Border Anchors (<em>Jesenice, Maribor, Postojna, Zidani Most</em>).</li>
+              </ul>
+            </div>
+            <div class="victory-box axis-box">
+              <h4>⬛ Axis Victory (Either Condition)</h4>
+              <ul>
+                <li><strong>Crush the Leadership (Instant):</strong> Destroy all <strong>3 Partisan Institutions</strong> (🏥 <em>Franja Hospital</em>, 📻 <em>Base 20 HQ</em>, and 📰 <em>Printing Press</em>).</li>
+                <li><strong>Hold the Corridors (End of Round 8):</strong> Survive through the end of <strong>Round 8</strong> with Reich Supply at <code>1+</code>, Liberation below <code>17</code>, and Ljubljana linked to a Border Anchor.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h4>Sequence of a Round (Up to 8 Rounds)</h4>
+          <ol>
+            <li><strong>Phase A — Plot Orders (Queue 2 of 3 Available):</strong> Each faction has <strong>4 essential Orders</strong>. In Round 1, pick <strong>2 of 4</strong>; from Round 2 onward, 1 Order rests on <code>❄️ Cooldown</code> so you secretly pick <strong>2 of your 3 available Orders</strong> for Slots <code>#1</code> and <code>#2 ❄️</code>—preserving both hidden selection AND sequence bluffing!</li>
+            <li><strong>Phase B — Reveal &amp; Execute (Alternating Initiative):</strong> Players alternate flipping and resolving one slot at a time. On <strong>Odd Rounds (1, 3, 5, 7)</strong> Axis goes first (<code>Axis #1 → Partisan #1 → Axis #2 → Partisan #2</code>); on <strong>Even Rounds (2, 4, 6, 8)</strong> Partisans go first (<code>Partisan #1 → Axis #1 → …</code>), so neither side permanently owns the last action before Round End!</li>
+            <li><strong>Phase C — End-of-Round &amp; Cooldown:</strong> Check Strategic Rail Corridors, score Partisan Printing Press and liberated Towns, verify round-end victory, and place <strong>Slot #2 ❄️</strong> onto Cooldown for next round!</li>
+          </ol>
+        </section>
+
+        <!-- SECTION 2: MAP, SUPPLY & FORCES -->
+        <section class="rule-section" data-section="map">
+          <h3>2. The Slovenia Map, Rail Supply &amp; Two-Shape Forces</h3>
+          <ul>
+            <li><strong>8 Rail Towns &amp; 9 Rail Segments:</strong> Fast movement arteries and fortified junctions.
+              <ul>
+                <li><strong>Austria Supply Sources (2):</strong> <strong>Jesenice</strong> (northwest) and <strong>Maribor</strong> (northeast). Every supplied Axis rail path must trace back to one of these two entries!</li>
+                <li><strong>Southern Exit Anchors (2):</strong> <strong>Postojna</strong> (Adriatic/Italy exit) and <strong>Zidani Most</strong> (Balkans/Zagreb exit). Together with Jesenice and Maribor, these form the <strong>4 Border Anchors</strong>.</li>
+              </ul>
+            </li>
+            <li><strong>Axis Supply vs. ⚠️ ISOLATED &amp; ⚔️ CONTESTED:</strong> A Town is <strong>Supplied</strong> (blue rails) if it traces a chain of uncut rails to <em>Jesenice</em> or <em>Maribor</em> without passing through any Town containing Partisans (Partisan-held OR <strong>⚔️ CONTESTED</strong>). A <strong>Contested Town</strong> (both Axis Garrisons and Partisans inside after a drawn Assault) blocks Axis supply/rail transit AND grants no Partisan Liberation until cleared! Axis Towns cut off from Austria are marked <strong>⚠️ ISOLATED</strong>: they cannot use <em>Engineer &amp; Fortify</em> to repair tracks or pour Bunkers (and Reserve Garrison reinforcements require a clear <em>Jesenice</em> or <em>Maribor</em>), <strong>but local forces still defend normally, ride any intact rail segments within their pocket (<em>Rail Transit</em>), and march on foot to <em>Sweep</em> or <em>Assault</em></strong>!</li>
+            <li><strong>5 Wilderness Sanctuaries &amp; Two-Shape Physical Secrecy:</strong> Every Wilderness starts with <strong>1 face-down Square Base Tile + 1 face-down Round Disc</strong>—100% uniform mystery for Axis on Turn 1! <strong>Only Round Discs can Slip, Sabotage, or Ambush; Square Base Tiles never move.</strong> Two Wilderness zones are connected for Partisan <em>Slip</em> movement whenever they <strong>share at least one adjacent Town</strong>.</li>
+          </ul>
+
+          <table class="rules-table">
+            <thead>
+              <tr>
+                <th>Piece / Shape</th>
+                <th>Count &amp; Str</th>
+                <th>Setup &amp; Special Rules</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>⬛ Axis Garrison</strong></td>
+                <td>11 total<br><code>1 Str</code></td>
+                <td>9 start on map (Ljubljana ×3, Maribor ×2, Jesenice, Celje, Zidani Most, Postojna; <em>Tolmin / Gorica</em> &amp; <em>Novo Mesto</em> start empty), 2 in Reserve. Eliminated Garrisons return to Axis Reserve and can re-enter via <em>Rail Transit</em>.</td>
+              </tr>
+              <tr>
+                <td><strong>🛡️ Bunker</strong></td>
+                <td>3 total<br><code>+1 Cover</code></td>
+                <td><strong>Ljubljana starts with 1 Bunker</strong> (historical <em>Žica</em> ring), with 2 in Reserve. Built via <em>Engineer &amp; Fortify</em> in Supplied Axis Towns (max 1 per Town). Increases Town hit absorption from <code>1</code> to <code>2</code>. Destroyed if Partisans liberate the Town.</td>
+              </tr>
+              <tr>
+                <td><strong>🟢 Round Discs (Mobile):</strong><br>★1 Brigade &amp; ★★2 Shock</td>
+                <td>5× <code>1 Str</code><br>2× <code>2 Str</code></td>
+                <td>4 Brigades start hidden on map (guarding all 3 real Institutions + 1 Fake Base); 1 Brigade &amp; 2 Shock Brigades start in Reserve. Eliminated Brigades go to Lost and can be recovered via <em>Regroup &amp; Resupply</em>.</td>
+              </tr>
+              <tr>
+                <td><strong>🟢 Round Discs (Mobile):</strong><br>💨0 Decoy</td>
+                <td>3 total<br><code>0 Str</code></td>
+                <td>Identical round backs to Brigades! 1 starts on map, 2 in Reserve. Can Slip like Brigades; returned to Reserve immediately when uncovered by an Axis <em>Sweep</em>.</td>
+              </tr>
+              <tr>
+                <td><strong>🟩 Square Base (Fixed):</strong><br>🏥 Franja Hospital</td>
+                <td>1 unique<br><code>0 Str</code></td>
+                <td>Secretly placed in 1 of the 5 Wildernesses at Setup. While alive, automatically <strong>prevents the first Partisan Brigade casualty each round in Wilderness battles</strong> (never leaks its forest!).</td>
+              </tr>
+              <tr>
+                <td><strong>🟩 Square Base (Fixed):</strong><br>📻 Base 20 HQ</td>
+                <td>1 unique<br><code>0 Str</code></td>
+                <td>Secretly placed in 1 of the 5 Wildernesses at Setup. While alive, <strong>reveals Axis's Slot #1 plotted Order only</strong> (keeping Slot #2 hidden!) AND increases <em>Muster &amp; Slip</em> movement from <code>2</code> to <code>3</code> discs.</td>
+              </tr>
+              <tr>
+                <td><strong>🟩 Square Base (Fixed):</strong><br>📰 Printing Press</td>
+                <td>1 unique<br><code>0 Str</code></td>
+                <td>Secretly placed in 1 of the 5 Wildernesses at Setup. While alive, grants <strong><code>+1 Liberation</code></strong> at the end of every round.</td>
+              </tr>
+              <tr>
+                <td><strong>🟩 Square Base (Fixed):</strong><br>🏚️ Fake Base (Empty Camp)</td>
+                <td>2 total<br><code>0 Str</code></td>
+                <td>Identical square backs to real Institutions! Occupy the remaining 2 Wildernesses at Setup. When Swept, a Fake Base is <strong>permanently removed</strong>, narrowing the Axis hunt (<code>5 → 4 → 3</code> forests).</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="rules-callout">
+            <strong>🔥 How Institutions Are Discovered &amp; Destroyed:</strong> Real Institutions stay <strong>permanently revealed</strong> once Swept if Brigades are guarding them. An Institution is destroyed immediately if it is <strong>unguarded (<code>0</code> defending Brigades) during an Axis Sweep</strong>, OR if it is revealed in a Wilderness with Axis Garrisons and <code>0</code> Partisan Brigades remain after battle! Each destroyed Institution inflicts a <strong><code>-2 Liberation</code> morale shock</strong> (min 0), and destroying all 3 wins the game immediately for the Axis.
+          </div>
+        </section>
+
+        <!-- SECTION 3: ALL 8 ORDERS -->
+        <section class="rule-section" data-section="orders">
+          <h3>3. Complete Order Reference (4 Axis &amp; 4 Partisan)</h3>
+          <div class="orders-two-col">
+            <div>
+              <h4>⬛ Axis Occupier Orders (4)</h4>
+              <table class="rules-table">
+                <tbody>
+                  <tr>
+                    <td><strong>🚂 Rail Transit</strong></td>
+                    <td>Deploy <strong>+1 Reserve Garrison</strong> to <em>Jesenice</em> or <em>Maribor</em> (if not Partisan-held), AND freely move any number of Garrisons along any connected unbroken rails (works even inside an Isolated rail pocket—just without Austria reinforcements!). You may also withdraw Garrisons from a Wilderness into an adjacent non-Partisan Town.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>🔦 Sweep Woods</strong></td>
+                    <td>Pick <strong>any Axis Town</strong> (even if Isolated) and march <strong>1–3 Garrisons</strong> into an adjacent Wilderness. All <em>Decoys</em> return to Partisan Reserve, any <em>Fake Base</em> is permanently removed, remaining tokens flip <strong>face-up</strong>, and any <strong>unguarded real Institution (0 Brigades present) is immediately destroyed</strong> (<code>-2 Liberation</code>)!</td>
+                  </tr>
+                  <tr>
+                    <td><strong>⚔️ Assault</strong></td>
+                    <td>Fight a battle in <strong>1 Wilderness</strong> (revealed Partisans) or a <strong>contested Town</strong> already containing Axis Garrisons, <strong>OR</strong> choose an adjacent clear Axis Town and march <strong>1–3 Garrisons</strong> (even if Isolated!) to attack a Partisan-held Town <strong>or a Wilderness with revealed Partisans/Institutions</strong>!</td>
+                  </tr>
+                  <tr>
+                    <td><strong>🔧 Engineer &amp; Fortify</strong></td>
+                    <td>Spend up to <strong>2 Engineering Points</strong>: each point repairs <strong>1 Cut Rail</strong> adjacent to a Supplied Axis-occupied Town (supply updates immediately!) <strong>OR</strong> builds <strong>1 🛡️ Bunker</strong> in a Supplied Axis-occupied Town (so 2 Repairs, 1 Repair + 1 Bunker, or 2 Bunkers).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <h4>★ Partisan (OF) Orders (4)</h4>
+              <table class="rules-table">
+                <tbody>
+                  <tr>
+                    <td><strong>🌲 Muster &amp; Slip</strong></td>
+                    <td><strong>Muster:</strong> Place up to <strong>2 Round Discs</strong> from Reserve face-down into <em>different</em> Wilderness spaces (max 1 per space).<br><strong>Slip:</strong> Move up to <strong>2 Round Discs</strong> (<code>3</code> if 📻 <em>Base 20</em> is on map) face-down between Wilderness zones that share an adjacent Town. <em>(Square Base Tiles never move!)</em></td>
+                  </tr>
+                  <tr>
+                    <td><strong>💥 Sabotage Rail</strong></td>
+                    <td>Cut up to <strong>2 unbroken Rail Segments</strong> from <strong>2 different</strong> Brigade-occupied Wildernesses (max 1 rail per forest; capped at the physical <strong>6 Sabotage markers</strong> on the board). Discs stay face-down!</td>
+                  </tr>
+                  <tr>
+                    <td><strong>⚡ Ambush</strong></td>
+                    <td>Attack Axis in the <strong>same Wilderness</strong> or an <strong>adjacent Town</strong> using up to <strong>3 strongest Brigades</strong> in that Wilderness (deals <strong><code>+1</code> surprise pre-roll hit</strong>!). If attacking an <strong>empty undefended Town</strong>, 1 Brigade marches in and liberates it immediately without combat. If all Axis defenders in a Town are eliminated, 1 surviving Brigade liberates it. <strong>Ambushing Brigades stay revealed (face-up) after battle</strong> until you spend <em>Regroup</em> or <em>Slip</em> them away!</td>
+                  </tr>
+                  <tr>
+                    <td><strong>🪂 Regroup &amp; Resupply</strong></td>
+                    <td>Pick any <strong>Axis-free Wilderness</strong>: flip <strong>all exposed Round Discs</strong> in all Axis-free Wildernesses back face-down (discovered Square Bases stay revealed) <strong>AND</strong> recover 1 eliminated Brigade/Shock from Lost to Reserve (or, if 0 are lost, drop 1 hidden Round Disc from Reserve into that Wilderness—or <strong>Slip 1 Round Disc</strong> if both Lost &amp; Reserve are empty!).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4: COMBAT, END OF ROUND & FORKS -->
+        <section class="rule-section" data-section="combat">
+          <h3>4. Combat Resolution, End-of-Round &amp; Designer Forks</h3>
+
+          <h4>Step-by-Step Combat Sequence</h4>
+          <ol>
+            <li><strong>Pre-Roll Surprise Hit (Partisan Ambush Only):</strong> An <em>Ambush</em> inflicts <code>1</code> automatic hit before dice are rolled!</li>
+            <li><strong>Town &amp; Bunker Cover:</strong> Axis units defending a Town have <strong><code>1 Cover</code></strong> (<strong><code>2 Cover</code></strong> with a 🛡️ Bunker). Cover cancels incoming hits across the whole battle—absorbing the Ambush pre-roll hit first, and any leftover Cover absorbs rolled hits. <em>(Fighting inside a Wilderness grants 0 Cover.)</em></li>
+            <li><strong>Apply Pre-Roll Casualty:</strong> An unabsorbed Ambush hit eliminates 1 Axis Garrison <em>immediately before</em> the dice roll—reducing surviving Axis Combat Strength and return fire!</li>
+            <li><strong>Battle Roll (or Diceless Ratio):</strong>
+              <ul>
+                <li><strong>Root 2-Dice Mode (Default):</strong> Roll two dice numbered <code>0, 1, 2, 3</code>. The <strong>Attacker</strong> deals the <strong>higher die</strong> and the <strong>Defender</strong> deals the <strong>lower die</strong>—each strictly <strong>capped by their surviving Combat Strength</strong> in that battle.</li>
+                <li><strong>Diceless Designer Fork:</strong> Deterministic casualties—Attacker deals <code>ceil(75% of Atk Str)</code> (min 1, max 3, capped by Str); Defender deals <code>floor(50% of Def Str)</code> (max 2, capped by Str).</li>
+              </ul>
+            </li>
+            <li><strong>Assign Casualties &amp; Check Institutions:</strong>
+              <ul>
+                <li><strong>Axis Losses:</strong> Each hit eliminates 1 Garrison (returning it to Axis Reserve).</li>
+                <li><strong>Partisan Losses:</strong> In <strong>Wilderness battles</strong>, if 🏥 <em>Franja Hospital</em> is on the map (unused this round) and canceling 1 hit actually saves a Brigade, cancel <code>1 hit</code>. Remaining hits eliminate participating 1-Str Brigades before 2-Str Shock Brigades (moving them to the Lost pile).</li>
+                <li><strong>Institution Sweep-Up / Town Liberation:</strong> In a Wilderness, if Axis Garrisons remain and <code>0</code> Partisan Brigades remain, any revealed real Institution there is destroyed (<code>-2 Liberation</code>!). In a Town Ambush, if all Axis Garrisons are wiped out, 1 surviving Brigade occupies the Town (destroying any Bunker). Surviving ambushing Brigades stay <strong>revealed</strong> until Partisans spend <em>Regroup</em> or <em>Slip</em> them to another forest!</li>
+              </ul>
+            </li>
+          </ol>
+
+          <h4>End-of-Round Checklist &amp; Cooldowns</h4>
+          <ol>
+            <li><strong>Strategic Trunk Corridors:</strong> Check unbroken Supplied paths from <em>Jesenice / Maribor</em> to <strong>Postojna (Adriatic Corridor)</strong> and <strong>Zidani Most (Balkan Corridor)</strong>:
+              <ul>
+                <li>For <strong>each CUT corridor</strong>: Reich Supply <code>-1</code> and Liberation <code>+1</code>.</li>
+                <li>If <strong>BOTH corridors are OPEN</strong>: Reich Supply holds steady in default <em>Attrition 6/6</em> mode (or regains <code>+1</code> up to max in <em>Tight Regen 6/8</em> / <em>Classic 8/10</em> forks).</li>
+              </ul>
+            </li>
+            <li><strong>Partisan Scoring:</strong> If 📰 <em>Printing Press</em> is on the map, Liberation <code>+1</code>. If Partisans control <strong>1 or more Towns</strong>, Liberation <strong><code>+1</code> total</strong> (capped at +1/round; holding extra Towns still disrupts Axis rail supply).</li>
+            <li><strong>Victory Check:</strong> Check Liberation <code>17</code>, Supply <code>0</code>, Ljubljana rail-encirclement from all 4 Border Anchors, or Axis survival at the end of Round 8.</li>
+            <li><strong>❄️ Cooldown Lock (Live Designer Fork):</strong> By default, whichever Order you put in <strong>Slot #2 ❄️</strong> automatically rests on Cooldown next round—leaving 3 available orders to pick 2 from! Also toggleable in the top bar to <strong>Slot #1 Auto-Cooldown</strong>, <strong>Opponent-Locked</strong>, or <strong>Self-Picked</strong>.</li>
+          </ol>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
