@@ -2857,21 +2857,47 @@ document.querySelectorAll('.mob-tab-btn').forEach(btn => {
   btn.addEventListener('click', () => setMobileTab(btn.getAttribute('data-mob-tab')));
 });
 
-// Interactive Map Zoom (1x -> 1.5x -> 2x) for crisp phone tapping
+// Interactive Map Zoom (Buttons + Pinch-to-Zoom) with center-anchored panning
 let mapZoom = 1;
-const ZOOM_STEPS = [1, 1.45, 1.95];
+const ZOOM_STEPS = [1, 1.5, 2.0, 2.5];
 function applyMapZoom(nextZoom) {
-  mapZoom = nextZoom;
+  const clamped = Math.max(1, Math.min(2.6, nextZoom));
+  const wrapper = document.getElementById('map-wrapper');
   const inner = document.getElementById('map-pan-inner');
   const labelBtn = document.getElementById('btn-zoom-reset');
-  if (inner) {
-    inner.style.width = `${Math.round(mapZoom * 100)}%`;
-    inner.style.height = `${Math.round(mapZoom * 100)}%`;
+
+  if (wrapper && inner) {
+    const viewW = wrapper.clientWidth || 1;
+    const viewH = wrapper.clientHeight || 1;
+    const oldW = inner.offsetWidth || viewW;
+    const oldH = inner.offsetHeight || viewH;
+    const centerFracX = (wrapper.scrollLeft + viewW / 2) / oldW;
+    const centerFracY = (wrapper.scrollTop + viewH / 2) / oldH;
+
+    mapZoom = clamped;
+    if (mapZoom <= 1.01) {
+      mapZoom = 1;
+      inner.style.width = '100%';
+      inner.style.height = '100%';
+      wrapper.scrollLeft = 0;
+      wrapper.scrollTop = 0;
+    } else {
+      const newW = Math.round(viewW * mapZoom);
+      const newH = Math.round(viewH * mapZoom);
+      inner.style.width = `${newW}px`;
+      inner.style.height = `${newH}px`;
+      wrapper.scrollLeft = Math.max(0, Math.round(centerFracX * newW - viewW / 2));
+      wrapper.scrollTop = Math.max(0, Math.round(centerFracY * newH - viewH / 2));
+    }
+  } else {
+    mapZoom = clamped;
   }
+
   if (labelBtn) {
     labelBtn.textContent = mapZoom === 1 ? '1×' : `${mapZoom.toFixed(1)}×`;
   }
 }
+
 const btnZIn = document.getElementById('btn-zoom-in');
 const btnZOut = document.getElementById('btn-zoom-out');
 const btnZReset = document.getElementById('btn-zoom-reset');
@@ -2892,6 +2918,33 @@ if (btnZOut) {
 }
 if (btnZReset) {
   btnZReset.addEventListener('click', () => applyMapZoom(1));
+}
+
+// Two-finger pinch-to-zoom on touch screens
+const mapWrapperEl = document.getElementById('map-wrapper');
+if (mapWrapperEl) {
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+  mapWrapperEl.addEventListener('touchstart', e => {
+    if (e.touches && e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartZoom = mapZoom;
+    }
+  }, { passive: true });
+  mapWrapperEl.addEventListener('touchmove', e => {
+    if (e.touches && e.touches.length === 2 && pinchStartDist > 10) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      applyMapZoom(pinchStartZoom * (dist / pinchStartDist));
+    }
+  }, { passive: false });
+  mapWrapperEl.addEventListener('touchend', () => {
+    pinchStartDist = 0;
+  }, { passive: true });
 }
 
 document.getElementById('btn-reset').addEventListener('click', initGame);

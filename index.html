@@ -143,14 +143,15 @@
         <div class="prompt-actions" id="prompt-actions"></div>
       </div>
 
-      <div class="map-wrapper" id="map-wrapper">
+      <div class="map-stage">
         <div class="map-zoom-controls" aria-label="Map Zoom Controls">
-          <button id="btn-zoom-out" class="btn-zoom" title="Zoom out">−</button>
-          <button id="btn-zoom-reset" class="btn-zoom btn-zoom-label" title="Reset map zoom">1×</button>
-          <button id="btn-zoom-in" class="btn-zoom" title="Zoom in">＋</button>
+          <button id="btn-zoom-out" class="btn-zoom" type="button" title="Zoom out">−</button>
+          <button id="btn-zoom-reset" class="btn-zoom btn-zoom-label" type="button" title="Reset map zoom">1×</button>
+          <button id="btn-zoom-in" class="btn-zoom" type="button" title="Zoom in">＋</button>
         </div>
-        <div class="map-pan-inner" id="map-pan-inner">
-        <svg id="slovenia-map" viewBox="0 0 1160 675" preserveAspectRatio="xMidYMid meet">
+        <div class="map-wrapper" id="map-wrapper">
+          <div class="map-pan-inner" id="map-pan-inner">
+          <svg id="slovenia-map" viewBox="0 0 1160 675" preserveAspectRatio="xMidYMid meet">
           <defs>
             <filter id="node-shadow" x="-15%" y="-15%" width="130%" height="135%">
               <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.14" />
@@ -209,6 +210,7 @@
           <g id="layer-towns"></g>
           <g id="layer-callouts"></g>
         </svg>
+          </div>
         </div>
       </div>
 
